@@ -3,6 +3,19 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{de::DeserializeOwned, Serialize};
 use std::{path::Path, time::Duration};
 
+// Order the compound query directly so SQLite can merge the two index scans.
+const EVENTS_BETWEEN: &str = "
+    SELECT payload,timestamp_ms,provider,id FROM events
+    WHERE timestamp_ms>=?1 AND timestamp_ms<?2
+      AND json_extract(payload,'$.uncertain_time') IS NULL
+    UNION ALL
+    SELECT payload,timestamp_ms,provider,id FROM events
+    WHERE timestamp_ms=0
+      AND json_extract(payload,'$.uncertain_time') IS NOT NULL
+      AND (json_extract(payload,'$.uncertain_time.since_ms') IS NULL OR json_extract(payload,'$.uncertain_time.since_ms')<?2)
+      AND (json_extract(payload,'$.uncertain_time.until_ms') IS NULL OR json_extract(payload,'$.uncertain_time.until_ms')>?1)
+    ORDER BY timestamp_ms,provider,id";
+
 pub struct Store {
     connection: Connection,
 }
@@ -30,6 +43,10 @@ impl Store {
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
                 .map_err(|error| error.to_string())?;
         }
+        Self::from_connection(connection)
+    }
+
+    fn from_connection(connection: Connection) -> CoreResult<Self> {
         connection
             .busy_timeout(Duration::from_secs(5))
             .map_err(|error| error.to_string())?;
@@ -48,7 +65,8 @@ impl Store {
              CREATE INDEX IF NOT EXISTS cursors_path ON cursors(path);
              CREATE TABLE IF NOT EXISTS sessions(provider TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(provider,id));
              CREATE TABLE IF NOT EXISTS events(provider TEXT NOT NULL, id TEXT NOT NULL, timestamp_ms INTEGER NOT NULL, revision_ms INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(provider,id));
-             CREATE INDEX IF NOT EXISTS events_timestamp ON events(timestamp_ms);
+             CREATE INDEX IF NOT EXISTS events_order ON events(timestamp_ms,provider,id);
+             DROP INDEX IF EXISTS events_timestamp;
              CREATE TABLE IF NOT EXISTS states(provider TEXT NOT NULL, session_id TEXT NOT NULL, kind TEXT NOT NULL, timestamp_ms INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(provider,session_id,kind));
              CREATE TABLE IF NOT EXISTS source_events(identity TEXT NOT NULL, provider TEXT NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY(identity,provider,event_id));
              CREATE TABLE IF NOT EXISTS source_states(identity TEXT NOT NULL, provider TEXT NOT NULL, session_id TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(identity,provider,session_id,kind));
@@ -279,14 +297,10 @@ impl Store {
         self.records("SELECT payload FROM events ORDER BY timestamp_ms,provider,id")
     }
     pub fn events_between(&self, since: i64, until: i64) -> CoreResult<Vec<UsageEvent>> {
-        let mut statement = self.connection.prepare("SELECT payload FROM (
-            SELECT payload,timestamp_ms,provider,id FROM events WHERE
-            (json_extract(payload,'$.uncertain_time') IS NULL AND timestamp_ms>=?1 AND timestamp_ms<?2)
-            UNION ALL SELECT payload,timestamp_ms,provider,id FROM events WHERE timestamp_ms=0
-                AND (json_extract(payload,'$.uncertain_time') IS NOT NULL
-                AND (json_extract(payload,'$.uncertain_time.since_ms') IS NULL OR json_extract(payload,'$.uncertain_time.since_ms')<?2)
-                AND (json_extract(payload,'$.uncertain_time.until_ms') IS NULL OR json_extract(payload,'$.uncertain_time.until_ms')>?1))
-            ) ORDER BY timestamp_ms,provider,id").map_err(|error| error.to_string())?;
+        let mut statement = self
+            .connection
+            .prepare(EVENTS_BETWEEN)
+            .map_err(|error| error.to_string())?;
         let rows = statement
             .query_map(params![since, until], |row| row.get::<_, String>(0))
             .map_err(|error| error.to_string())?;
@@ -333,4 +347,33 @@ fn retire_source(transaction: &Transaction<'_>, identity: &str) -> CoreResult<()
     // Provider logs may be rotated or deleted. They are not the retention
     // authority for the user's ledger; stable event IDs reconcile replay.
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn existing_ledger_uses_ordered_index_without_sorting() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "PRAGMA user_version=1;
+             CREATE TABLE events(provider TEXT, id TEXT, timestamp_ms INTEGER, revision_ms INTEGER,
+                                 payload TEXT, PRIMARY KEY(provider,id));
+             CREATE INDEX events_timestamp ON events(timestamp_ms);
+             INSERT INTO events VALUES ('codex','b',10,0,'{}'), ('claude','z',10,0,'{}'),
+                 ('claude','a',10,0,'{}'), ('claude','later',20,0,'{}'),
+                 ('codex','unknown',0,0,'{\"uncertain_time\":{}}');",
+        )
+        .unwrap();
+        let store = Store::from_connection(db).unwrap();
+        let mut query = store.connection.prepare(EVENTS_BETWEEN).unwrap();
+        let ids = query
+            .query_map(params![10, 20], |row| row.get::<_, String>(3))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(ids, ["unknown", "a", "z", "b"]);
+        assert_eq!(query.get_status(rusqlite::StatementStatus::Sort), 0);
+    }
 }

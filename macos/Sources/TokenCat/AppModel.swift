@@ -125,6 +125,20 @@ final class AppModel: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var refreshPending = false
 
+    enum Surface { case menu, dashboard }
+    private var visibleSurfaces = Set<Surface>()
+
+    // The status item only needs today. Keep the selected period for reopening.
+    var refreshWindow: TimeWindow { visibleSurfaces.isEmpty ? .today : window }
+
+    func setVisible(_ visible: Bool, for surface: Surface) {
+        if visible {
+            if visibleSurfaces.insert(surface).inserted { requestRefresh() }
+        } else {
+            visibleSurfaces.remove(surface)
+        }
+    }
+
     init(settings: AppSettings, worker: any UsageLoading = CoreWorker(), catalogUpdater: CatalogUpdater? = nil) {
         self.settings = settings
         self.worker = worker
@@ -191,7 +205,7 @@ final class AppModel: ObservableObject {
             pricingPath: useDownloaded ? catalogUpdater.activeURL?.path : configured.pricingPath,
             pricingRevision: useDownloaded ? catalogUpdater.state.revision : nil,
             opencodeRoot: configured.opencodeRoot, antigravityRoots: configured.antigravityRoots)
-        return SnapshotContext(configuration: configuration, window: window,
+        return SnapshotContext(configuration: configuration, window: refreshWindow,
                                timeZone: timezone, showPaths: settings.showPaths)
     }
     func checkCatalogUpdate() async {
@@ -220,7 +234,7 @@ final class AppModel: ObservableObject {
             let values = try await worker.refresh(configuration: context.configuration, queries: context.queries(now: Date()))
             guard context == snapshotContext else { return }
             today = values[0]
-            dashboard = values[1]
+            if context.window == window { dashboard = values.last }
             error = nil
         } catch {
             guard context == snapshotContext else { return }

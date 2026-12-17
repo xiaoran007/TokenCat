@@ -48,6 +48,7 @@ final class MenuNativePanel: NSPanel {
 final class MenuPanelController: NSObject, NSWindowDelegate {
     let panel: MenuNativePanel
     let material: MenuMaterialView
+    private let model: AppModel
     private let host: NSHostingController<MenuHostedContent>
     private var localMonitor: Any?
     private var globalMonitor: Any?
@@ -56,6 +57,7 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
 
     init(settings: AppSettings, model: AppModel, settingsWindow: SettingsWindowController,
          openDashboard: @escaping () -> Void) {
+        self.model = model
         panel = MenuNativePanel(contentRect: NSRect(x: 0, y: 0, width: 390, height: 700),
                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         material = MenuMaterialView(frame: panel.contentLayoutRect)
@@ -122,11 +124,13 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
         resizeToFit()
         panel.setFrame(Self.frame(size: panel.frame.size, anchor: anchor, visibleFrame: screen.visibleFrame), display: false)
         panel.makeKeyAndOrderFront(nil)
+        model.setVisible(true, for: .menu)
         button.highlight(true)
         installMonitors()
     }
 
     func hide() {
+        model.setVisible(false, for: .menu)
         panel.orderOut(nil)
         anchorButton?.highlight(false)
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }

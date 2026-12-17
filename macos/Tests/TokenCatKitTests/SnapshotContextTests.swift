@@ -22,7 +22,7 @@ final class SnapshotContextTests: XCTestCase {
     func testChangedWindowTimeZoneOrPrivacyRejectsThePreviousContext() {
         let zone = TimeZone(identifier: "America/New_York")!
         let previous = SnapshotContext(configuration: configuration, window: .today, timeZone: zone, showPaths: true)
-        XCTAssertEqual(previous.queries(now: Date()).map(\.showPaths), [true, true])
+        XCTAssertEqual(previous.queries(now: Date()).map(\.showPaths), [true])
         XCTAssertNotEqual(previous, SnapshotContext(configuration: configuration, window: .week, timeZone: zone, showPaths: true))
         XCTAssertNotEqual(previous, SnapshotContext(configuration: configuration, window: .today, timeZone: TimeZone(identifier: "Asia/Shanghai")!, showPaths: true))
         XCTAssertNotEqual(previous, SnapshotContext(configuration: configuration, window: .today, timeZone: zone, showPaths: false))

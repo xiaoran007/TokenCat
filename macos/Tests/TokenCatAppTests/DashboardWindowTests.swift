@@ -18,7 +18,9 @@ final class DashboardWindowTests: XCTestCase {
         defer { controller.close() }
         XCTAssertNil(controller.window)
 
+        model.window = .week
         controller.open()
+        XCTAssertEqual(model.refreshWindow, .week)
         let window = try XCTUnwrap(controller.window)
         XCTAssertTrue(window.isVisible)
         XCTAssertTrue(window.styleMask.contains(.resizable))
@@ -33,11 +35,24 @@ final class DashboardWindowTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertNotNil(window.toolbar, "The hosted dashboard must retain its SwiftUI toolbar.")
 
+        let minimized = expectation(forNotification: NSWindow.didMiniaturizeNotification, object: window)
+        window.miniaturize(nil)
+        await fulfillment(of: [minimized], timeout: 3)
+        XCTAssertTrue(window.isMiniaturized)
+        XCTAssertEqual(model.refreshWindow, .today)
+        let restored = expectation(forNotification: NSWindow.didDeminiaturizeNotification, object: window)
+        window.deminiaturize(nil)
+        await fulfillment(of: [restored], timeout: 3)
+        XCTAssertFalse(window.isMiniaturized)
+        XCTAssertEqual(model.refreshWindow, .week)
+
         window.performClose(nil)
         XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(model.refreshWindow, .today)
         settings.appearance = "dark"
         controller.open()
         XCTAssertTrue(controller.window === window)
+        XCTAssertEqual(model.refreshWindow, .week)
         XCTAssertTrue(window.isVisible)
         XCTAssertEqual(window.appearance?.name, .darkAqua)
         settings.appearance = "light"
