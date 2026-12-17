@@ -21,6 +21,8 @@ final class MenuBarInteractionTests: XCTestCase {
         let localPoint = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
         var screenPoint = window.convertPoint(toScreen: localPoint)
         let menu = controller.menu
+        model.window = .month
+        XCTAssertEqual(model.refreshWindow, .today)
         // Verify that the installed button action runs on press, before focus-loss dismissal.
         let previousMask = button.sendAction(on: [.leftMouseDown, .rightMouseDown])
         XCTAssertEqual(NSEvent.EventTypeMask(rawValue: UInt64(previousMask)), [.leftMouseDown, .rightMouseDown])
@@ -29,6 +31,7 @@ final class MenuBarInteractionTests: XCTestCase {
         for (type, mouseButtons) in [(NSEvent.EventType.leftMouseDown, 1), (.rightMouseDown, 2)] {
             button.performClick(nil)
             XCTAssertTrue(menu.panel.isVisible)
+            XCTAssertEqual(model.refreshWindow, .month)
             button.setFrameSize(NSSize(width: 38, height: 24))
             screenPoint = window.convertPoint(toScreen: button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil))
             // Both local and system-routed/windowless status clicks must reach the same action.
@@ -44,6 +47,7 @@ final class MenuBarInteractionTests: XCTestCase {
 
             button.performClick(nil)
             XCTAssertFalse(menu.panel.isVisible)
+            XCTAssertEqual(model.refreshWindow, .today)
             try await Task.sleep(for: .milliseconds(40))
             XCTAssertFalse(menu.panel.isVisible, "A queued focus callback must not reopen the panel.")
         }

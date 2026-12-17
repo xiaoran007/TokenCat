@@ -4,7 +4,7 @@ import SwiftUI
 import TokenCatKit
 
 @MainActor
-final class DashboardWindowController: NSWindowController {
+final class DashboardWindowController: NSWindowController, NSWindowDelegate {
     private let settings: AppSettings
     private let model: AppModel
     private let settingsWindow: SettingsWindowController
@@ -36,12 +36,32 @@ final class DashboardWindowController: NSWindowController {
             window.contentMinSize = NSSize(width: 800, height: 560)
             window.identifier = NSUserInterfaceItemIdentifier("tokencat-dashboard")
             window.toolbarStyle = .unified
+            window.delegate = self
             window.center()
             self.window = window
             updateWindow(language: settings.language, appearance: settings.appearance)
         }
         NSApp.activate()
         showWindow(nil)
+        model.setVisible(true, for: .dashboard)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        model.setVisible(false, for: .dashboard)
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        model.setVisible(false, for: .dashboard)
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        model.setVisible(true, for: .dashboard)
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard let window else { return }
+        model.setVisible(window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible),
+                         for: .dashboard)
     }
 
     private func updateWindow(language: AppLanguage, appearance: String) {

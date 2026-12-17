@@ -16,7 +16,8 @@ public struct SnapshotContext: Equatable, Sendable {
     }
 
     public func queries(now: Date) -> [CoreQuery] {
-        [.today, window].map { window in
+        let windows: [TimeWindow] = window == .today ? [.today] : [.today, window]
+        return windows.map { window in
             let interval = window.interval(now: now, timeZone: timeZone)
             return CoreQuery(sinceMs: interval.start.milliseconds, untilMs: interval.end.milliseconds,
                              timezone: timeZone.identifier, showPaths: showPaths)
