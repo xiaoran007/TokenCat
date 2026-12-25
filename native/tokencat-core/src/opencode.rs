@@ -283,9 +283,14 @@ pub fn collect(store: &mut Store, config: &CoreConfig, report: &mut ScanReport) 
         .transaction()
         .map_err(|error| error.to_string())?;
     let mut sessions = BTreeMap::new();
-    {
+    // OpenCode 2.x keeps migrated rows in both tables, but new sessions only
+    // exist in session_v2. Prefer its current metadata for shared IDs.
+    for table in ["session", "session_v2"] {
+        if !has_table(&transaction, table)? {
+            continue;
+        }
         let mut statement = transaction
-            .prepare("SELECT id,parent_id,directory,time_created FROM session ORDER BY id")
+            .prepare(&format!("SELECT id,parent_id,directory,time_created FROM {table}"))
             .map_err(|error| error.to_string())?;
         let rows = statement
             .query_map([], |row| {
