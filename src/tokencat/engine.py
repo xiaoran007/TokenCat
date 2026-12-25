@@ -9,17 +9,20 @@ from contextlib import closing
 from pathlib import Path
 
 
+def load_native():
+    try:
+        return importlib.import_module("tokencat._native")
+    except ImportError as exc:
+        raise RuntimeError(
+            "Cannot load the native extension. Install tokencat "
+            "from a compatible wheel or compile the source with Rust. "
+            f"Loader error: {exc}"
+        ) from exc
+
+
 class Engine:
     def __init__(self, configuration: dict):
-        try:
-            native = importlib.import_module("tokencat._native")
-        except ImportError as exc:
-            raise RuntimeError(
-                "Cannot load the native extension. Install tokencat "
-                "from a compatible wheel or compile the source with Rust. "
-                f"Loader error: {exc}"
-            ) from exc
-        self._engine = native.Engine(json.dumps(configuration))
+        self._engine = load_native().Engine(json.dumps(configuration))
 
     def scan(self) -> dict:
         return json.loads(self._engine.scan())
