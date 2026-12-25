@@ -90,6 +90,7 @@ def serialize_pricing_catalog(catalog: PricingCatalog | None) -> dict[str, objec
         "loaded_at": serialize_datetime(catalog.loaded_at),
         "source_url": catalog.source_url,
         "refreshed_at": catalog.refreshed_at,
+        "checked_at": catalog.checked_at,
         "cache_path": str(catalog.cache_path) if catalog.cache_path else None,
         "model_count": catalog.model_count,
         "entries": [entry.to_dict() for entry in sorted(catalog.entries.values(), key=lambda item: (item.pricing_source, item.model))]

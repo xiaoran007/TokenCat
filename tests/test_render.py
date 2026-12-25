@@ -24,6 +24,7 @@ def render_cli(monkeypatch, *, width, theme="dark", flags=()):
 
 @pytest.mark.parametrize("width", [80, 100, 140])
 def test_cli_restores_existing_dashboard_layout_and_palette(source_home, monkeypatch, width):
+    monkeypatch.setattr("tokencat.dashboard.refresh_if_due", lambda: (None, None))
     text, html = render_cli(monkeypatch, width=width)
     assert "local usage cockpit" in text and "Top Models" in text
     if width >= 100:

@@ -147,6 +147,8 @@ def _show_pricing(json_output, filters, catalog, coverage, statuses, warnings):
     unknown = coverage.unknown_models if coverage else []
     if not json_output:
         render_pricing_summary(console, catalog=catalog, coverage=coverage, unknown_models=unknown)
+        for warning in warnings:
+            typer.echo(warning, err=True)
         return
     _emit_json({
         "generated_at": local_now().isoformat(),

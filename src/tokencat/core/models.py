@@ -257,6 +257,7 @@ class PricingCatalog:
     refreshed_at: str | None = None
     cache_path: Path | None = None
     native_model_count: int | None = None
+    checked_at: str | None = None
 
     @property
     def model_count(self) -> int | None:

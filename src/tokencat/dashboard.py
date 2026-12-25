@@ -5,7 +5,7 @@ import os
 
 import typer
 
-from tokencat.catalog import catalog_path
+from tokencat.catalog import catalog_path, refresh_if_due
 from tokencat.core.dashboard import DashboardData
 from tokencat.core.models import (
     CostEstimate, DailyModelUsageRecord, DailyUsageRecord, DashboardUsageGranularity,
@@ -141,8 +141,9 @@ def load_dashboard(filters, granularity, *, pricing_enabled):
              "providers": sorted(provider.value for provider in filters.providers) if filters.providers else None,
              "granularity": "day", "show_paths": False, "include_details": True}
     try:
+        migrate_candidate_ledger(Path.home())
+        checked_at, warning = refresh_if_due() if pricing_enabled else (None, None)
         config = configuration(pricing_enabled=pricing_enabled)
-        migrate_candidate_ledger(Path(config["home"]))
         with Engine(config) as engine:
             engine.scan()
             daily = engine.query(query)
@@ -152,4 +153,9 @@ def load_dashboard(filters, granularity, *, pricing_enabled):
     except (RuntimeError, ValueError, OSError) as exc:
         typer.echo(f"TokenCat error: {exc}", err=True)
         raise typer.Exit(1) from exc
-    return adapt(snapshot, daily, zone, granularity, pricing_enabled=pricing_enabled, pricing_path=config["pricing_path"])
+    data = adapt(snapshot, daily, zone, granularity, pricing_enabled=pricing_enabled, pricing_path=config["pricing_path"])
+    if data.catalog:
+        data.catalog.checked_at = checked_at
+    if warning:
+        data.warnings.append(warning)
+    return data

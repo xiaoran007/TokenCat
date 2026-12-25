@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import tokencat.cli as shared_cli
+import tokencat.catalog as catalog
 from tokencat.core.time import _local_timezone
 
 TIME = 1_790_942_400_000  # 2026-10-02 12:00 UTC
@@ -64,6 +65,9 @@ def local_cli_environment(monkeypatch):
     time.tzset()
     _local_timezone.cache_clear()
     monkeypatch.setattr(shared_cli, "check_latest_version", lambda version: None)
+    def offline(*args, **kwargs):
+        raise OSError("offline")
+    monkeypatch.setattr(catalog, "urlopen", offline)
     yield
     monkeypatch.undo()
     time.tzset()

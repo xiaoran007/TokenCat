@@ -127,7 +127,7 @@ def test_unknown_prices_and_no_price_follow_shared_upper_layer(source_home):
 def test_real_console_entrypoint_and_module_use_shared_frontend(source_home):
     command = Path(sys.executable).with_name("tokencat")
     for prefix in ([str(command)], [sys.executable, "-m", "tokencat"]):
-        result = subprocess.run([*prefix, *arguments(), "--json"], text=True, capture_output=True)
+        result = subprocess.run([*prefix, *arguments(), "--no-price", "--json"], text=True, capture_output=True)
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout)["summary"]["overview"]["token_totals"]["total"] == 1050
 

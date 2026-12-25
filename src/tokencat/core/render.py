@@ -126,6 +126,8 @@ def render_pricing_summary(console: Console, *, catalog: PricingCatalog | None, 
         table.add_row("Loaded at", catalog.loaded_at.isoformat(timespec="seconds"))
         if catalog.refreshed_at:
             table.add_row("Retrieved at", catalog.refreshed_at)
+        if catalog.checked_at:
+            table.add_row("Checked at", catalog.checked_at)
         if catalog.model_count is not None:
             table.add_row("Catalog models", str(catalog.model_count))
         table.add_row("Cache path", str(catalog.cache_path or "Bundled"))
