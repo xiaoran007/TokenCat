@@ -106,7 +106,7 @@ If you previously installed the candidate alongside TokenCat, remove that extra 
 
 After installing, run `tokencat --since 7d`. You should see recorded tokens, model totals, and pricing coverage for supported tools with local activity in that period. No provider login is needed for TokenCat. If the view is empty, check warnings, confirm you used a supported tool under this user account, and try `--since 30d`.
 
-The CLI scans once per invocation. Use the app for automatic background refreshes.
+The CLI scans once per dashboard or pricing coverage report. Use the app for automatic background refreshes.
 
 ```bash
 tokencat                                      # Last seven days
@@ -126,13 +126,25 @@ The CLI includes offline prices without automatic catalog downloads. Missing pri
 
 ![TokenCat terminal dashboard](https://files.catbox.moe/wo8lwy.png)
 
+### Check and update CLI prices
+
+```bash
+tokencat pricing show                           # Active catalog and coverage across local history
+tokencat pricing show --provider opencode --since 7d --json
+tokencat pricing refresh                        # Download and validate current LiteLLM prices
+```
+
+Both pricing commands accept `--json`. The CLI uses bundled prices until you refresh. A successful refresh saves the catalog in `~/.tokencat/pricing/litellm.json`. Subsequent reports use those prices offline, including for earlier usage. Refreshing prices leaves your usage history and the macOS app's catalog unchanged.
+
+If a download or validation fails, the CLI reports an error and keeps the previous catalog. If the saved file is damaged, run `tokencat pricing refresh` to replace it. You can still check usage with `tokencat --no-price`.
+
 ## Prices and privacy
 
 Costs are **API-equivalent estimates, not your bill or subscription balance**. Unknown model prices remain unpriced. Ambiguous recorded usage favors the higher defensible estimate; requests missing from local logs cannot be counted. Usage without a confirmed date may contribute to a window's totals while remaining outside the calendar timeline; warnings explain this difference. Estimates do not include every billing tier, tool fee, or regional adjustment.
 
 Both interfaces include offline prices and show pricing coverage and sources. The app checks for price updates every 24 hours by default; Settings offers manual refresh, other intervals, an off switch, and a custom catalog. Different catalogs, source roots, and independently saved history can produce different totals between interfaces.
 
-Usage collection reads local records. TokenCat does not proxy requests, change provider endpoints, or read OAuth/session credentials for reporting. Reports exclude prompt and response bodies. App price updates and CLI version checks access the network.
+Usage collection reads local records. TokenCat does not proxy requests, change provider endpoints, or read OAuth/session credentials for reporting. Reports exclude prompt and response bodies. App price updates, manual CLI price refreshes, and CLI version checks access the network.
 
 ## Troubleshooting
 
