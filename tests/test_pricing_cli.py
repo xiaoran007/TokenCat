@@ -1,5 +1,6 @@
 import io
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError
@@ -127,6 +128,29 @@ def test_no_price_and_help_skip_refresh_state(source_home, monkeypatch):
     assert runner.invoke(app, ["pricing", "--help"]).exit_code == 0
     assert not requests
     assert not catalog.catalog_path(source_home).parent.exists()
+
+
+def test_concurrent_first_checks_share_one_download(source_home, monkeypatch, clock):
+    requests = download(monkeypatch)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: catalog.refresh_if_due(), range(4)))
+    assert results == [(clock(0), None)] * 4
+    assert len(requests) == 1
+
+
+def test_previous_cli_snapshot_uses_retrieval_time_until_first_check(source_home, monkeypatch, clock):
+    path = catalog.catalog_path(source_home)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"tokencat_litellm_cache": 1, "catalog": PRICES.decode(),
+                                "retrieved_at": clock(0)}))
+    requests = download(monkeypatch)
+    clock(86399)
+    invoke_json(*WINDOW)
+    assert not requests
+    clock(1)
+    invoke_json(*WINDOW)
+    assert len(requests) == 1
+    assert requests[0].get_header("If-none-match") is None
 
 
 def test_refresh_validates_without_scanning_and_dashboards_reuse_prices_offline(source_home, monkeypatch):
