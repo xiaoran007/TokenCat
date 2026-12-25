@@ -20,14 +20,18 @@ def arguments():
 
 
 @pytest.mark.parametrize("colored", [False, True])
-def test_cli_has_only_local_dashboard_command(monkeypatch, colored):
+def test_cli_exposes_dashboard_and_pricing_commands(monkeypatch, colored):
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(rich_utils, "FORCE_TERMINAL", colored)
     monkeypatch.setattr(rich_utils, "COLOR_SYSTEM", "standard" if colored else None)
     assert app.registered_callback.callback is shared_cli.main
     assert app.registered_commands[0].callback is shared_cli.dashboard
-    assert len(app.registered_commands) == 1 and app.registered_groups == []
+    assert len(app.registered_commands) == 1
+    assert [group.name for group in app.registered_groups] == ["pricing"]
+    pricing_help = runner.invoke(app, ["pricing", "--help"], color=colored)
+    assert pricing_help.exit_code == 0
+    assert "refresh" in pricing_help.stdout and "show" in pricing_help.stdout
     result = runner.invoke(app, ["dashboard", "--help"], color=colored)
     assert result.exit_code == 0
     assert ("\x1b[" in result.stdout) == colored

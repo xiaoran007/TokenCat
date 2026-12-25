@@ -256,10 +256,11 @@ class PricingCatalog:
     source_url: str | None = None
     refreshed_at: str | None = None
     cache_path: Path | None = None
+    native_model_count: int | None = None
 
     @property
     def model_count(self) -> int | None:
-        return len(self.entries) if self.entries is not None else None
+        return len(self.entries) if self.entries is not None else self.native_model_count
 
 
 @dataclass
