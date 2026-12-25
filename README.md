@@ -122,7 +122,7 @@ Use `--daily`, `--weekly`, or `--monthly` for calendar grouping, and `--theme au
 
 Standard source locations are detected automatically. Claude honors comma-separated roots in `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME`; OpenCode honors `XDG_DATA_HOME`. Run `tokencat --help` or `tokencat dashboard --help` for all options.
 
-The CLI includes offline prices without automatic catalog downloads. Missing prices appear as unknown, and uncertain estimates appear as a range. Use `--no-price` to show usage without cost estimation. JSON exports anonymize session IDs and hide project paths; diagnostic warnings may include source file paths.
+The CLI includes offline prices. Missing prices appear as unknown, and uncertain estimates appear as a range. Use `--no-price` to skip price checks and show usage without cost estimation. JSON exports anonymize session IDs and hide project paths. Diagnostic warnings may include source file paths.
 
 ![TokenCat terminal dashboard](https://files.catbox.moe/wo8lwy.png)
 
@@ -131,12 +131,14 @@ The CLI includes offline prices without automatic catalog downloads. Missing pri
 ```bash
 tokencat pricing show                           # Active catalog and coverage across local history
 tokencat pricing show --provider opencode --since 7d --json
-tokencat pricing refresh                        # Download and validate current LiteLLM prices
+tokencat pricing refresh                        # Download and validate prices immediately
 ```
 
-Both pricing commands accept `--json`. The CLI uses bundled prices until you refresh. A successful refresh saves the catalog in `~/.tokencat/pricing/litellm.json`. Subsequent reports use those prices offline, including for earlier usage. Refreshing prices leaves your usage history and the macOS app's catalog unchanged.
+The first dashboard or `pricing show` run with pricing enabled checks LiteLLM for current prices. After 24 hours, the next such run checks again. No background process runs between commands. Use `pricing refresh` to download immediately. Both pricing commands accept `--json`.
 
-If a download or validation fails, the CLI reports an error and keeps the previous catalog. If the saved file is damaged, run `tokencat pricing refresh` to replace it. You can still check usage with `tokencat --no-price`.
+The CLI saves prices and check times in `~/.tokencat/pricing/litellm.json`. In `pricing show`, **Checked at** shows the last successful check and **Retrieved at** shows when the active prices were downloaded. If prices are unchanged, only the check time advances. Current prices apply to earlier usage too. Updates leave your usage history and the macOS app's catalog unchanged.
+
+If an automatic check fails, the CLI warns you and uses the saved prices or the bundled prices on first use. It waits 10 minutes before trying again on a later run. If the saved file is damaged, run `tokencat pricing refresh` to replace it. You can still check usage with `tokencat --no-price`.
 
 ## Prices and privacy
 
@@ -144,7 +146,7 @@ Costs are **API-equivalent estimates, not your bill or subscription balance**. U
 
 Both interfaces include offline prices and show pricing coverage and sources. The app checks for price updates every 24 hours by default; Settings offers manual refresh, other intervals, an off switch, and a custom catalog. Different catalogs, source roots, and independently saved history can produce different totals between interfaces.
 
-Usage collection reads local records. TokenCat does not proxy requests, change provider endpoints, or read OAuth/session credentials for reporting. Reports exclude prompt and response bodies. App price updates, manual CLI price refreshes, and CLI version checks access the network.
+Usage collection reads local records. TokenCat does not proxy requests, change provider endpoints, or read OAuth/session credentials for reporting. Reports exclude prompt and response bodies. App and CLI price checks and CLI version checks access the network.
 
 ## Troubleshooting
 
