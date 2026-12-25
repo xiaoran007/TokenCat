@@ -5,6 +5,7 @@ use pyo3::{
 use std::sync::Mutex;
 use tokencat_core::{
     model::{CoreConfig, Query},
+    pricing::{PricingCatalog, LITELLM_SOURCE},
     Engine,
 };
 
@@ -70,8 +71,20 @@ impl PythonEngine {
     }
 }
 
+/// Check a downloaded catalog without opening a usage ledger or scanning providers.
+#[pyfunction]
+fn validate_catalog(py: Python<'_>, content: &str, retrieved_at: &str) -> PyResult<usize> {
+    py.detach(|| {
+        PricingCatalog::from_json(content, retrieved_at)
+            .map(|catalog| catalog.models.len())
+            .map_err(PyValueError::new_err)
+    })
+}
+
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add("LITELLM_SOURCE", LITELLM_SOURCE)?;
+    module.add_function(wrap_pyfunction!(validate_catalog, module)?)?;
     module.add_class::<PythonEngine>()?;
     Ok(())
 }

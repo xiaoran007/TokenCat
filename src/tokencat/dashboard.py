@@ -5,6 +5,7 @@ import os
 
 import typer
 
+from tokencat.catalog import catalog_path, refresh_if_due
 from tokencat.core.dashboard import DashboardData
 from tokencat.core.models import (
     CostEstimate, DailyModelUsageRecord, DailyUsageRecord, DashboardUsageGranularity,
@@ -17,13 +18,15 @@ from tokencat.engine import Engine, migrate_candidate_ledger
 SUPPORTED = {ProviderName.CODEX, ProviderName.CLAUDE, ProviderName.OPENCODE, ProviderName.ANTIGRAVITY}
 
 
-def configuration(home=None):
+def configuration(home=None, *, pricing_enabled=True):
     home = home or Path.home()
+    catalog = catalog_path(home)
     claude = os.environ.get("CLAUDE_CONFIG_DIR")
     roots = ([Path(root.strip()).expanduser() for root in claude.split(",") if root.strip()] if claude else
              [Path(os.environ.get("XDG_CONFIG_HOME", str(home / ".config"))).expanduser() / "claude", home / ".claude"])
     return {"home": str(home), "database_path": str(home / ".tokencat/usage.sqlite3"),
-            "pricing_path": None, "codex_root": None, "claude_roots": [str(root) for root in roots],
+            "pricing_path": str(catalog) if pricing_enabled and catalog.exists() else None,
+            "codex_root": None, "claude_roots": [str(root) for root in roots],
             "opencode_root": None, "antigravity_roots": []}
 
 
@@ -80,7 +83,7 @@ def _daily(snapshot, zone, granularity, enabled):
     return records
 
 
-def adapt(snapshot, daily_snapshot, zone, granularity, *, pricing_enabled):
+def adapt(snapshot, daily_snapshot, zone, granularity, *, pricing_enabled, pricing_path=None):
     summary, cost = snapshot["summary"], snapshot["summary"]["cost"]
     models = sorted((_model(row, pricing_enabled) for row in snapshot["models"]),
                     key=lambda row: (-row["token_totals"]["total"], row["model"]))
@@ -117,7 +120,8 @@ def adapt(snapshot, daily_snapshot, zone, granularity, *, pricing_enabled):
         daily=_daily(daily_snapshot, zone, DashboardUsageGranularity.DAILY, pricing_enabled),
         usage=_daily(snapshot, zone, granularity, pricing_enabled), top_models=models, sessions=sessions[:6],
         catalog=PricingCatalog(source=", ".join(snapshot["catalog_sources"]), loaded_at=local_now(), entries=None,
-                               refreshed_at=snapshot["catalog_retrieved_at"]) if pricing_enabled else None,
+                               refreshed_at=snapshot["catalog_retrieved_at"],
+                               cache_path=Path(pricing_path) if pricing_path else None) if pricing_enabled else None,
         coverage=coverage, warnings=warnings,
     )
 
@@ -137,8 +141,9 @@ def load_dashboard(filters, granularity, *, pricing_enabled):
              "providers": sorted(provider.value for provider in filters.providers) if filters.providers else None,
              "granularity": "day", "show_paths": False, "include_details": True}
     try:
-        config = configuration()
-        migrate_candidate_ledger(Path(config["home"]))
+        migrate_candidate_ledger(Path.home())
+        checked_at, warning = refresh_if_due() if pricing_enabled else (None, None)
+        config = configuration(pricing_enabled=pricing_enabled)
         with Engine(config) as engine:
             engine.scan()
             daily = engine.query(query)
@@ -148,4 +153,9 @@ def load_dashboard(filters, granularity, *, pricing_enabled):
     except (RuntimeError, ValueError, OSError) as exc:
         typer.echo(f"TokenCat error: {exc}", err=True)
         raise typer.Exit(1) from exc
-    return adapt(snapshot, daily, zone, granularity, pricing_enabled=pricing_enabled)
+    data = adapt(snapshot, daily, zone, granularity, pricing_enabled=pricing_enabled, pricing_path=config["pricing_path"])
+    if data.catalog:
+        data.catalog.checked_at = checked_at
+    if warning:
+        data.warnings.append(warning)
+    return data

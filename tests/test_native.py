@@ -112,3 +112,14 @@ def test_bad_custom_catalog_is_an_error_instead_of_builtin_fallback(source_home)
     with pytest.raises(RuntimeError):
         Engine({**config(source_home), "pricing_path": str(catalog)})
     assert not (source_home / ".tokencat/usage.sqlite3").exists()
+
+
+def test_native_catalog_validation_does_not_create_a_ledger(source_home):
+    from tokencat.engine import load_native
+    native = load_native()
+    retrieved_at = "2026-10-02T12:00:00Z"
+    catalog = {"example": {"litellm_provider": "openai", "input_cost_per_token": 0.000002}}
+    assert native.validate_catalog(json.dumps(catalog), retrieved_at) == 1
+    with pytest.raises(ValueError, match="no usable token prices"):
+        native.validate_catalog("{}", retrieved_at)
+    assert not (source_home / ".tokencat").exists()

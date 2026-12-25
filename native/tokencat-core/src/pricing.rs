@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-const LITELLM_SOURCE: &str =
+pub const LITELLM_SOURCE: &str =
     "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 
 /// USD per million tokens. None means absent pricing; Some(0) means free.

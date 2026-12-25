@@ -124,17 +124,20 @@ def render_pricing_summary(console: Console, *, catalog: PricingCatalog | None, 
     if catalog is not None:
         table.add_row("Catalog source", catalog.source)
         table.add_row("Loaded at", catalog.loaded_at.isoformat(timespec="seconds"))
-        table.add_row("Catalog models", str(catalog.model_count))
-        table.add_row("Cache path", str(catalog.cache_path or "-"))
+        if catalog.refreshed_at:
+            table.add_row("Retrieved at", catalog.refreshed_at)
+        if catalog.checked_at:
+            table.add_row("Checked at", catalog.checked_at)
+        if catalog.model_count is not None:
+            table.add_row("Catalog models", str(catalog.model_count))
+        table.add_row("Cache path", str(catalog.cache_path or "Bundled"))
     if coverage is not None:
         table.add_row("Priced tokens", _format_int(coverage.priced_tokens))
-        table.add_row("Fallback-priced", _format_int(coverage.fallback_priced_tokens))
-        table.add_row("Unknown-model", _format_int(coverage.unknown_model_tokens))
-        table.add_row("Unattributed", _format_int(coverage.unattributed_token_count))
         table.add_row("Unpriced tokens", _format_int(coverage.unpriced_tokens))
         table.add_row("Coverage", _format_ratio(coverage.priced_ratio))
-        table.add_row("Estimated cost", _format_cost(coverage.estimated_cost.total_cost))
-    table.add_row("Unknown models", ", ".join(unknown_models) if unknown_models else "-")
+        cost = coverage.estimated_cost
+        table.add_row("Estimated cost", cost.display_cost or _format_cost(cost.total_cost))
+        table.add_row("Unknown models", ", ".join(unknown_models) if unknown_models else "-")
     console.print(Panel(table, title="Pricing", border_style=palette.cool, box=box.ROUNDED, style=palette.surface))
 
 

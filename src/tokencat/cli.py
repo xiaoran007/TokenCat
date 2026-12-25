@@ -3,15 +3,17 @@ from __future__ import annotations
 import json
 import os
 import sys
+from http.client import HTTPException
 from typing import List, Optional
 
 import typer
 from rich.console import Console
 
 from tokencat import __version__
+from tokencat.catalog import refresh_catalog
 from tokencat.dashboard import load_dashboard
 from tokencat.core.models import DashboardThemeMode, DashboardUsageGranularity, ProviderName, ScanFilters
-from tokencat.core.render import render_dashboard, resolve_dashboard_theme
+from tokencat.core.render import render_dashboard, render_pricing_summary, resolve_dashboard_theme
 from tokencat.core.serialize import (
     serialize_daily_records, serialize_filters, serialize_pricing_catalog,
     serialize_pricing_coverage, serialize_session, serialize_status,
@@ -20,6 +22,8 @@ from tokencat.core.time import local_now, parse_datetime_value
 from tokencat.core.updates import check_latest_version
 
 app = typer.Typer(help="TokenCat: local-first, read-only token and usage inspector for AI coding agents.", invoke_without_command=True)
+pricing_app = typer.Typer(help="Inspect and refresh the local pricing catalog.")
+app.add_typer(pricing_app, name="pricing")
 console = Console(highlight=False)
 
 ProviderOption = Optional[List[ProviderName]]
@@ -109,6 +113,54 @@ def dashboard(
         show_recent_sessions=True,
         theme=theme,
     )
+
+
+@pricing_app.command("show", help="Show the active catalog and pricing coverage for local usage.")
+def pricing_show(
+    providers: ProviderOption = typer.Option(None, "--provider", help="Filter to one or more providers.", case_sensitive=False),
+    since: Optional[str] = typer.Option(None, "--since", help="Relative like 7d/24h or ISO date/datetime."),
+    until: Optional[str] = typer.Option(None, "--until", help="Relative like 7d/24h or ISO date/datetime."),
+    json_output: bool = typer.Option(False, "--json", help="Emit structured JSON."),
+) -> None:
+    filters = build_filters(providers, since, until, limit=None, model=None, show_title=False, show_path=False)
+    data = load_dashboard(filters, DashboardUsageGranularity.DAILY, pricing_enabled=True)
+    _show_pricing(json_output, filters, data.catalog, data.coverage, data.statuses, data.warnings)
+
+
+@pricing_app.command("refresh", help="Download and validate the latest LiteLLM prices for the CLI.")
+def pricing_refresh(
+    json_output: bool = typer.Option(False, "--json", help="Emit structured JSON."),
+) -> None:
+    try:
+        catalog = refresh_catalog()
+    except (HTTPException, OSError, RuntimeError, ValueError) as exc:
+        message = f"Price refresh failed: {exc}"
+        if json_output:
+            _show_pricing(True, ScanFilters(), None, None, [], [message])
+        else:
+            typer.echo(message, err=True)
+        raise typer.Exit(1) from exc
+    _show_pricing(json_output, ScanFilters(), catalog, None, [], [])
+
+
+def _show_pricing(json_output, filters, catalog, coverage, statuses, warnings):
+    unknown = coverage.unknown_models if coverage else []
+    if not json_output:
+        render_pricing_summary(console, catalog=catalog, coverage=coverage, unknown_models=unknown)
+        for warning in warnings:
+            typer.echo(warning, err=True)
+        return
+    _emit_json({
+        "generated_at": local_now().isoformat(),
+        "filters": serialize_filters(filters),
+        "providers": [serialize_status(status) for status in statuses],
+        "summary": {"pricing": {
+            "catalog": serialize_pricing_catalog(catalog),
+            "coverage": serialize_pricing_coverage(coverage),
+            "unknown_models": unknown,
+        }},
+        "warnings": warnings,
+    })
 
 
 def _run_dashboard(

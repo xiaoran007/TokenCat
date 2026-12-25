@@ -20,14 +20,18 @@ def arguments():
 
 
 @pytest.mark.parametrize("colored", [False, True])
-def test_cli_has_only_local_dashboard_command(monkeypatch, colored):
+def test_cli_exposes_dashboard_and_pricing_commands(monkeypatch, colored):
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(rich_utils, "FORCE_TERMINAL", colored)
     monkeypatch.setattr(rich_utils, "COLOR_SYSTEM", "standard" if colored else None)
     assert app.registered_callback.callback is shared_cli.main
     assert app.registered_commands[0].callback is shared_cli.dashboard
-    assert len(app.registered_commands) == 1 and app.registered_groups == []
+    assert len(app.registered_commands) == 1
+    assert [group.name for group in app.registered_groups] == ["pricing"]
+    pricing_help = runner.invoke(app, ["pricing", "--help"], color=colored)
+    assert pricing_help.exit_code == 0
+    assert "refresh" in pricing_help.stdout and "show" in pricing_help.stdout
     result = runner.invoke(app, ["dashboard", "--help"], color=colored)
     assert result.exit_code == 0
     assert ("\x1b[" in result.stdout) == colored
@@ -123,7 +127,7 @@ def test_unknown_prices_and_no_price_follow_shared_upper_layer(source_home):
 def test_real_console_entrypoint_and_module_use_shared_frontend(source_home):
     command = Path(sys.executable).with_name("tokencat")
     for prefix in ([str(command)], [sys.executable, "-m", "tokencat"]):
-        result = subprocess.run([*prefix, *arguments(), "--json"], text=True, capture_output=True)
+        result = subprocess.run([*prefix, *arguments(), "--no-price", "--json"], text=True, capture_output=True)
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout)["summary"]["overview"]["token_totals"]["total"] == 1050
 

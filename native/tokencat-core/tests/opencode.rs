@@ -214,6 +214,50 @@ fn fork_context_is_not_new_usage_and_subagent_parent_is_preserved() {
 }
 
 #[test]
+fn discovers_v2_sessions_after_migration_without_recounting_legacy_steps() {
+    let f = Fixture::new();
+    f.session("old", None, 1000);
+    f.message("old-msg", "old", 1100, usage(30));
+    f.step("first", "old-msg", "old", 1100, usage(20));
+    f.step("second", "old-msg", "old", 1200, usage(30));
+    let mut store = f.store();
+    assert_eq!(f.scan(&mut store).events_upserted, 2);
+
+    f.source.execute_batch(
+        "CREATE TABLE session_v2 AS SELECT * FROM session;
+         INSERT INTO session_v2 VALUES('new','old','/new',2000);",
+    ).unwrap();
+    f.modern("old-msg", "old", 1100, usage(30));
+    f.modern("new-msg", "new", 2100, usage(60));
+    f.scan(&mut store);
+    let events = store.events().unwrap();
+    assert_eq!(events.len(), 3);
+    let new = events.iter().find(|e| e.session_id == "new").unwrap();
+    assert_eq!(new.tokens.total, Some(730));
+    assert_eq!(new.model.as_deref(), Some("gpt-5.4"));
+    let sessions = store.sessions().unwrap();
+    assert_eq!(sessions.len(), 2);
+    let child = sessions.iter().find(|s| s.id == "new").unwrap();
+    assert_eq!(child.parent_id.as_deref(), Some("old"));
+    assert_eq!(child.project_path.as_deref(), Some("/new"));
+    assert_eq!(f.scan(&mut store).files_changed, 0);
+}
+
+#[test]
+fn reads_v2_only_databases_and_excludes_copied_context() {
+    let f = Fixture::new();
+    f.session("fork", None, 2000);
+    f.source.execute_batch(
+        "ALTER TABLE session RENAME TO session_v2; DROP TABLE message; DROP TABLE part;",
+    ).unwrap();
+    f.modern("copied", "fork", 1100, usage(10));
+    f.modern("fresh", "fork", 2100, usage(20));
+    let mut store = f.store();
+    assert_eq!(f.scan(&mut store).events_upserted, 1);
+    assert_eq!(store.events().unwrap()[0].id, "message:fresh");
+}
+
+#[test]
 fn supports_new_projection_without_counting_a_mirror_twice() {
     let f = Fixture::new();
     f.session("main", None, 1000);
