@@ -21,7 +21,7 @@ for path in paths:
     if not path.is_file():
         continue
     found = True
-    profile = "" if path.parent == root else path.parent.name
+    profile = path.parent.name if path.parent.parent.name == "profiles" else ""
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
         db.execute("PRAGMA query_only=ON")
         for (row,) in db.execute(sql, (profile,)):

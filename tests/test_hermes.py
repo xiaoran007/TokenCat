@@ -55,6 +55,7 @@ def test_local_hermes_home_profiles_and_output_breakdown(source_home, monkeypatc
     assert summary["pricing"]["coverage"]["priced_tokens"] == 2300
     assert summary["daily"][0]["token_totals"] == tokens
     assert summary["top_models"][0]["model"] == "deepseek-flash"
+    monkeypatch.setenv("HERMES_HOME", str(root / "profiles/PRIVATE_PROFILE"))
     assert report("dashboard", "--no-price")["overview"]["token_totals"] == tokens
 
 

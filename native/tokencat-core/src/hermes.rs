@@ -86,20 +86,25 @@ fn local_rows(config: &CoreConfig, report: &mut ScanReport) -> CoreResult<Vec<St
             root = path.into();
         }
     }
-    let mut databases = vec![(root.join("state.db"), String::new())];
+    // HERMES_HOME may point directly at a named profile. Use the same key
+    // when that database is later discovered from the default Hermes home.
+    let mut databases = vec![root.join("state.db")];
     let profiles = root.join("profiles");
     if profiles.is_dir() {
         for entry in profiles.read_dir().map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
-            databases.push((
-                entry.path().join("state.db"),
-                entry.file_name().to_string_lossy().into_owned(),
-            ));
+            databases.push(entry.path().join("state.db"));
         }
     }
     let mut rows = Vec::new();
-    for (path, profile) in databases {
+    for path in databases {
         if path.is_file() {
+            let profile = path
+                .parent()
+                .filter(|dir| dir.parent().and_then(Path::file_name) == Some("profiles".as_ref()))
+                .and_then(Path::file_name)
+                .unwrap_or_default()
+                .to_string_lossy();
             report.files_discovered += 1;
             match read_db(&path, &profile) {
                 Ok(records) => rows.extend(records),
