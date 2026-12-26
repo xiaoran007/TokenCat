@@ -178,6 +178,7 @@ pub fn query_dashboard(
     let mut session_labels = BTreeMap::new();
     let mut session_providers = BTreeMap::new();
     let mut uncertain_count = 0;
+    let mut hermes_aggregate = false;
     let mut uncertain_tokens = 0_u64;
     for event in store.events_between(query.since_ms, query.until_ms)? {
         if query
@@ -188,6 +189,7 @@ pub fn query_dashboard(
             continue;
         }
         let cost = catalog.price(&event);
+        hermes_aggregate |= event.provider == Provider::Hermes && event.attribution == "hermes_aggregate";
         if event.uncertain_time.is_some() {
             uncertain_count += 1;
             uncertain_tokens = uncertain_tokens.saturating_add(cost.total_tokens);
@@ -307,6 +309,11 @@ pub fn query_dashboard(
             .then_with(|| a.id.cmp(&b.id))
     });
     let mut last_scan = store.last_scan()?;
+    if hermes_aggregate {
+        last_scan.get_or_insert_with(ScanReport::default).warnings.push(
+            "Hermes reports cumulative usage. Groups of calls are dated by their last recorded update.".into()
+        );
+    }
     if uncertain_count > 0 {
         let report = last_scan.get_or_insert_with(ScanReport::default);
         report.warnings.push(format!("{uncertain_count} events ({uncertain_tokens} tokens) have uncertain dates: included once in this window's upper estimate, excluded from the timeline."));

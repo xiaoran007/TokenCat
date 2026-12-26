@@ -104,7 +104,15 @@ impl Store {
         events: &[UsageEvent],
         states: &[ObservedState],
     ) -> CoreResult<()> {
-        self.commit_usage(cursor, sessions, events, states, false)
+        self.commit_usage(cursor, sessions, events, states, false, None)
+    }
+
+    /// Deltas are only valid against the counters used to calculate them.
+    pub(crate) fn commit_deltas(
+        &self, cursor: &SourceCursor, sessions: &[SessionMetadata], events: &[UsageEvent],
+        previous_hash: &str,
+    ) -> CoreResult<()> {
+        self.commit_usage(cursor, sessions, events, &[], false, Some(previous_hash))
     }
 
     /// Replace results of an older analyzer atomically; ordinary log rotation
@@ -114,12 +122,12 @@ impl Store {
         &self, cursor: &SourceCursor, sessions: &[SessionMetadata],
         events: &[UsageEvent], states: &[ObservedState],
     ) -> CoreResult<()> {
-        self.commit_usage(cursor, sessions, events, states, true)
+        self.commit_usage(cursor, sessions, events, states, true, None)
     }
 
     fn commit_usage(
         &self, cursor: &SourceCursor, sessions: &[SessionMetadata],
-        events: &[UsageEvent], states: &[ObservedState], replace: bool,
+        events: &[UsageEvent], states: &[ObservedState], replace: bool, expected_hash: Option<&str>,
     ) -> CoreResult<()> {
         let transaction = self
             .connection
@@ -133,8 +141,13 @@ impl Store {
             )
             .optional()
             .map_err(|error| error.to_string())?;
-        if let Some(old) = old {
-            let previous: SourceCursor = decoded(old)?;
+        let previous: Option<SourceCursor> = old.map(decoded).transpose()?;
+        if let Some(expected) = expected_hash {
+            if previous.as_ref().map_or("", |c| c.head_hash.as_str()) != expected {
+                return Err("Usage changed during another scan. Rerun to collect newer counts.".into());
+            }
+        }
+        if let Some(previous) = previous {
             if generation(&previous) != generation(cursor) {
                 retire_source(&transaction, &cursor.identity)?;
             }

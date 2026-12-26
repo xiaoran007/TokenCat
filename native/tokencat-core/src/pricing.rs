@@ -413,7 +413,10 @@ impl PricingCatalog {
             .unwrap_or(0)
             .saturating_add(tokens.cache_read.unwrap_or(0))
             .saturating_add(cache_write_total(tokens));
-        if price
+        // A Hermes counter can span many requests. Per-request context limits
+        // cannot be applied to their sum, and the applicable tiers are unknown.
+        let aggregate = event.provider == Provider::Hermes && event.attribution == "hermes_aggregate";
+        if !aggregate && price
             .max_input_tokens
             .is_some_and(|maximum| prompt > maximum)
         {
@@ -423,7 +426,7 @@ impl PricingCatalog {
             };
         }
         let ambiguous = !price.tiers.is_empty()
-            && (!input_known || unallocated > 0
+            && (aggregate || !input_known || unallocated > 0
                 || price
                     .tiers
                     .iter()

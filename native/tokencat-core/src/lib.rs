@@ -1,6 +1,7 @@
 pub mod collector;
 pub mod antigravity;
 pub mod ffi;
+pub mod hermes;
 pub mod model;
 pub mod opencode;
 pub mod parsers;
@@ -36,7 +37,11 @@ impl Engine {
     }
 
     pub fn scan(&mut self) -> CoreResult<ScanReport> {
-        collector::collect_with_cache(&mut self.store, &self.config, &mut self.antigravity)
+        self.scan_with_hermes(None)
+    }
+
+    pub fn scan_with_hermes(&mut self, rows: Option<&str>) -> CoreResult<ScanReport> {
+        collector::collect_with_cache(&mut self.store, &self.config, &mut self.antigravity, rows)
     }
 
     pub fn query(&self, query: &Query) -> CoreResult<Dashboard> {

@@ -13,13 +13,14 @@ use std::{
 };
 
 pub fn collect(store: &mut Store, config: &CoreConfig) -> CoreResult<ScanReport> {
-    collect_with_cache(store, config, &mut crate::antigravity::Cache::default())
+    collect_with_cache(store, config, &mut crate::antigravity::Cache::default(), None)
 }
 
 pub(crate) fn collect_with_cache(
     store: &mut Store,
     config: &CoreConfig,
     antigravity: &mut crate::antigravity::Cache,
+    hermes_rows: Option<&str>,
 ) -> CoreResult<ScanReport> {
     let mut report = ScanReport {
         checked_at_ms: Utc::now().timestamp_millis(),
@@ -62,6 +63,9 @@ pub(crate) fn collect_with_cache(
     }
     if let Err(error) = crate::opencode::collect(store, config, &mut report) {
         report.warnings.push(format!("OpenCode: {error}"));
+    }
+    if let Err(error) = crate::hermes::collect(store, config, hermes_rows, &mut report) {
+        report.warnings.push(format!("Hermes: {error}"));
     }
     if let Err(error) = antigravity.collect(store, config, &mut report) {
         report.warnings.push(format!("Antigravity: {error}"));
