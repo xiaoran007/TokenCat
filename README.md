@@ -5,7 +5,7 @@
 [![PyPI](https://img.shields.io/pypi/v/tokencat?style=flat-square)](https://pypi.org/project/tokencat/)
 [![License](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)](LICENSE)
 
-**See token usage and estimated costs across your coding agents and subagents.** TokenCat reads local usage records from **Codex, Claude Code, OpenCode, and Antigravity**. Use the macOS app to follow usage as records arrive and explore task families, or the CLI to review a period and export JSON.
+**See token usage and estimated costs across your coding agents and subagents.** TokenCat reads local usage records from **Codex, Claude Code, OpenCode, Antigravity, and Hermes**. Use the macOS app to follow usage as records arrive and explore task families, or the CLI to review a period and export JSON.
 
 - **Follow a task and its subagents.** In the app, expand recorded parent-child relationships and distinguish a task's own estimated cost from the cost of its whole family.
 - **Understand the numbers.** Explore usage by tool, model, project, and task; inspect cache usage, pricing coverage, unknown prices, and uncertain estimates.
@@ -19,14 +19,14 @@ Costs are **API-equivalent estimates, not your bill or remaining subscription qu
 
 ## Choose an interface
 
-Both interfaces support **Codex, Claude Code, OpenCode, and Antigravity**. The app requires macOS 14 or newer. The CLI supports macOS and Linux with Python 3.9 or newer; Windows is not supported.
+Both interfaces support **Codex, Claude Code, OpenCode, Antigravity, and Hermes**. The app requires macOS 14 or newer. The CLI supports macOS and Linux with Python 3.9 or newer; Windows is not supported.
 
 | Interface | Use it for | Availability |
 | --- | --- | --- |
 | macOS app | Background monitoring, task trees, and interactive breakdowns | Build from source |
 | Terminal CLI | Period reviews, provider filters, calendar grouping, and JSON exports | PyPI release or source checkout |
 
-Starting with 0.9.0, the CLI provides local dashboards and JSON export. Remote aggregation, the older report/server commands, Gemini CLI, and GitHub Copilot are unavailable in these versions.
+Starting with 0.9.0, the CLI provides local dashboards and JSON export. The older LAN aggregation and report/server commands, Gemini CLI, and GitHub Copilot are unavailable in these versions.
 
 The app and CLI keep separate settings and usage histories; they do not automatically synchronize. To compare results, use the same source roots, time window, time zone, and pricing catalog. Previously collected history can still differ.
 
@@ -71,10 +71,11 @@ Standard source locations are detected automatically:
 | --- | --- |
 | Codex | `~/.codex/sessions` and `~/.codex/archived_sessions` |
 | Claude Code | `~/.claude/projects` and `~/.config/claude/projects` |
+| Hermes | `~/.hermes/state.db` and `~/.hermes/profiles/*/state.db`, honoring `HERMES_HOME` |
 | OpenCode | `~/.local/share/opencode/opencode.db`, honoring `XDG_DATA_HOME` |
 | Antigravity | `conversations` under `~/.gemini/antigravity` and `~/.gemini/antigravity-cli` |
 
-If your tools store data elsewhere, set their roots in Settings. Project paths stay hidden unless you enable them.
+For a remote Hermes instance, use the [CLI over SSH](#hermes-usage-over-ssh). You can change the other tools' source directories in Settings. Project paths stay hidden unless you enable them.
 
 **First run:** use a supported coding tool under the same user account, then choose a TokenCat period containing that activity. You should see recorded tokens for that tool. Missing prices do not mean missing usage; check pricing coverage. If the panel is empty, check source roots in Settings and [troubleshooting](#troubleshooting).
 
@@ -126,6 +127,22 @@ The CLI includes offline prices. Missing prices appear as unknown, and uncertain
 
 ![TokenCat terminal dashboard](https://files.catbox.moe/wo8lwy.png)
 
+### Hermes usage over SSH
+
+If Hermes Desktop connects to an agent running on another machine, usage may be recorded only on that machine. The CLI can read it directly through an existing SSH connection. Replace `my-server` with your SSH host alias.
+
+```bash
+tokencat --provider hermes --hermes-ssh my-server --since 7d
+tokencat dashboard --hermes-ssh my-server --json
+tokencat pricing show --provider hermes --hermes-ssh my-server --since 7d
+```
+
+The remote host needs a managed Hermes installation with its Python environment under `~/.hermes/installs/` and per-model usage records. Verify the host key and configure non-interactive SSH access first. TokenCat runs a read-only query on the host. No remote TokenCat installation or background service is required.
+
+Set `TOKENCAT_HERMES_SSH=my-server` in your shell to include the host on future runs. Without an SSH option or environment variable, TokenCat reads local sources and keeps previously collected remote history available offline. Filtering to other tools skips the SSH connection.
+
+**Reading the totals.** Hermes tracks cumulative usage by session, model and task. TokenCat includes auxiliary calls such as background reviews and title generation. If several calls happened between scans, the group appears at its last recorded update. This can shift usage across days, especially on the first scan. Reasoning is included in output once. Models without a known price still contribute to token totals.
+
 ### Check and update CLI prices
 
 ```bash
@@ -146,7 +163,7 @@ Costs are **API-equivalent estimates, not your bill or subscription balance**. U
 
 Both interfaces include offline prices and show pricing coverage and sources. The app checks for price updates every 24 hours by default; Settings offers manual refresh, other intervals, an off switch, and a custom catalog. Different catalogs, source roots, and independently saved history can produce different totals between interfaces.
 
-Usage collection reads local records. TokenCat does not proxy requests, change provider endpoints, or read OAuth/session credentials for reporting. Reports exclude prompt and response bodies. App and CLI price checks and CLI version checks access the network.
+Usage collection reads local records by default. When you enable Hermes over SSH, the CLI also retrieves usage counters, model and task labels, timestamps, profile names, and session relationships over that connection. TokenCat does not proxy requests, change provider endpoints, or read OAuth/session credentials for reporting. Reports exclude prompt and response bodies. App and CLI price checks and CLI version checks access the network.
 
 ## Troubleshooting
 

@@ -245,7 +245,7 @@ pub(crate) fn parse_line(
     match provider {
         Provider::Codex => parse_codex(line, state, batch),
         Provider::Claude => parse_claude(path, line, state, batch),
-        Provider::OpenCode | Provider::Antigravity => {
+        Provider::OpenCode | Provider::Antigravity | Provider::Hermes => {
             Err("This harness uses SQLite metadata, not JSONL".into())
         }
     }

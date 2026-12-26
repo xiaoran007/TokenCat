@@ -6,7 +6,7 @@ From CLI version 0.9.0, the SwiftUI macOS app and Python CLI share one Rust busi
 
 Python remains the CLI entry point and handles arguments, configuration, terminal presentation, JSON serialization, and binding lifecycle. Collection, filtering, usage aggregation, and pricing belong to Rust. `tokencat` and `tokencat dashboard` use the existing dashboard callbacks, date parsing, themes, and renderer, with the promoted native data adapter. The obsolete Python collectors, pricing catalog/pipeline, aggregation/filtering pipeline, and remote stack have been removed.
 
-The CLI exposes the local dashboard, `pricing show`, and `pricing refresh`, each with JSON export. Other CLI commands and remote functionality are deferred; future remote work will use a new interaction and execution model. CLI versions after 0.8.0 no longer support Gemini CLI or GitHub Copilot as harnesses. Antigravity can still report Gemini models.
+The CLI exposes the local dashboard, `pricing show`, and `pricing refresh`, each with JSON export. Hermes supports an explicit SSH source. The CLI does not run a remote aggregation service. CLI versions after 0.8.0 no longer support Gemini CLI or GitHub Copilot as harnesses. Antigravity can still report Gemini models.
 
 The root `tokencat` distribution uses maturin and packages `src/tokencat` with `tokencat._native`. `bindings/python/` contains the PyO3 extension and its separate Cargo workspace/lockfile; it depends directly on `native/tokencat-core`, keeping Python dependencies out of macOS builds. The separate candidate distribution, namespace, and command are retired. Each dashboard or pricing coverage report opens its own engine, scans and queries, then closes it. A mutex serializes binding calls while native work releases the GIL. Missing extensions and invalid catalogs are errors; Python collectors are never used as a fallback.
 
@@ -41,6 +41,16 @@ Provider sources are read-only. TokenCat must not proxy requests, rewrite endpoi
 The native ledger lives in `~/Library/Application Support/TokenCat/usage.sqlite3`. Complete JSONL records, parser state, and byte offsets commit together. Incomplete trailing records wait for the next scan. Stable event identities reconcile repeated records, archived copies, and revisions. Source deletion or rotation preserves already collected usage.
 
 OpenCode merges session metadata by ID from `session` and `session_v2`, preferring the latter for migrated rows. Legacy `message` rows take precedence over `session_message` mirrors so individual `step-finish` records still count once. New v2 messages contribute their own assistant token counts. Historical context copied into forks is excluded. Reasoning belongs to output. Source reads use a consistent SQLite snapshot, including committed WAL data.
+
+### Hermes
+
+The source is the Hermes `session_model_usage` table, joined to `sessions` for parent IDs. The shared SQL in [hermes.rs](../native/tokencat-core/src/hermes.rs) groups cumulative rows by session, model, billing provider and task within each profile. This captures model changes and auxiliary work without adding the overlapping session totals. Databases without per-model accounting are unsupported. The SQL never selects messages, titles, raw billing endpoints, or configuration. SQLite read-only mode includes committed WAL changes.
+
+The CLI sends that same fixed SQL and a small reader over SSH when explicitly configured. The reader runs in the managed Hermes Python environment and streams only projected rows back to Rust. SSH uses a verified host key, batch authentication, and no agent or port forwarding. The macOS app reads local sources only.
+
+Rust hashes the profile and session identity and keeps the last accepted counters per group in the ledger. Identical local and remote observations share a key. Each scan commits positive deltas and their counters together, verifying the previous cursor in the transaction to prevent concurrent double counting. Missing rows retain their history. Regressing counters produce a warning and leave the previous observation intact.
+
+Hermes input excludes cache reads and writes. Output already contains reasoning. The database stores the last update time for each group, so multiple calls between observations share that timestamp. Queries warn about this grouping. A multi-call sum can exceed a single prompt's context limit. For such groups, tiered prices use a range since the per-request prompt sizes are unavailable.
 
 ## Native upper-estimate policy
 

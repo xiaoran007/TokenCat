@@ -33,6 +33,7 @@ extension Harness {
         case .claude: .orange
         case .opencode: .blue
         case .antigravity: .purple
+        case .hermes: .teal
         }
     }
 }

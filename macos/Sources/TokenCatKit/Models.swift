@@ -1,13 +1,14 @@
 import Foundation
 
 public enum Harness: String, Codable, Sendable {
-    case codex, claude, opencode, antigravity
+    case codex, claude, opencode, antigravity, hermes
     public var label: String {
         switch self {
         case .codex: "Codex"
         case .claude: "Claude Code"
         case .opencode: "OpenCode"
         case .antigravity: "Antigravity"
+        case .hermes: "Hermes"
         }
     }
     public var symbol: String {
@@ -16,6 +17,7 @@ public enum Harness: String, Codable, Sendable {
         case .claude: "sparkle"
         case .opencode: "chevron.left.forwardslash.chevron.right"
         case .antigravity: "a.circle"
+        case .hermes: "h.circle"
         }
     }
 }

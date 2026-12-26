@@ -11,6 +11,7 @@ pub enum Provider {
     Claude,
     OpenCode,
     Antigravity,
+    Hermes,
 }
 
 impl Provider {
@@ -20,6 +21,7 @@ impl Provider {
             Self::Claude => "claude",
             Self::OpenCode => "opencode",
             Self::Antigravity => "antigravity",
+            Self::Hermes => "hermes",
         }
     }
 
@@ -29,6 +31,7 @@ impl Provider {
             Self::Claude => "Claude Code",
             Self::OpenCode => "OpenCode",
             Self::Antigravity => "Antigravity",
+            Self::Hermes => "Hermes",
         }
     }
 }

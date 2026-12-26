@@ -27,6 +27,8 @@ app.add_typer(pricing_app, name="pricing")
 console = Console(highlight=False)
 
 ProviderOption = Optional[List[ProviderName]]
+HERMES_SSH = typer.Option(None, "--hermes-ssh", envvar="TOKENCAT_HERMES_SSH", metavar="HOST",
+                          help="Also read Hermes usage from this SSH host.")
 
 
 def _emit_json(payload: object) -> None:
@@ -63,6 +65,7 @@ def build_filters(
 @app.callback()
 def main(
     ctx: typer.Context,
+    hermes_ssh: Optional[str] = HERMES_SSH,
     providers: ProviderOption = typer.Option(None, "--provider", help="Filter to one or more providers.", case_sensitive=False),
     since: Optional[str] = typer.Option("7d", "--since", help="Relative like 7d/24h or ISO date/datetime."),
     until: Optional[str] = typer.Option(None, "--until", help="Relative like 7d/24h or ISO date/datetime."),
@@ -73,8 +76,10 @@ def main(
     json_output: bool = typer.Option(False, "--json", help="Emit structured JSON instead of styled dashboard output."),
     theme: DashboardThemeMode = typer.Option(DashboardThemeMode.AUTO, "--theme", help="Theme for the terminal dashboard: auto, dark, or light."),
 ) -> None:
+    ctx.obj = hermes_ssh
     if ctx.invoked_subcommand is None:
         _run_dashboard(
+            hermes_ssh=hermes_ssh,
             providers=providers,
             since=since,
             until=until,
@@ -91,6 +96,7 @@ def main(
 @app.command()
 def dashboard(
     ctx: typer.Context,
+    hermes_ssh: Optional[str] = HERMES_SSH,
     providers: ProviderOption = typer.Option(None, "--provider", help="Filter to one or more providers.", case_sensitive=False),
     since: Optional[str] = typer.Option("7d", "--since", help="Relative like 7d/24h or ISO date/datetime."),
     until: Optional[str] = typer.Option(None, "--until", help="Relative like 7d/24h or ISO date/datetime."),
@@ -102,6 +108,7 @@ def dashboard(
     theme: DashboardThemeMode = typer.Option(DashboardThemeMode.AUTO, "--theme", help="Theme for the terminal dashboard: auto, dark, or light."),
 ) -> None:
     _run_dashboard(
+        hermes_ssh=hermes_ssh or ctx.obj,
         providers=providers,
         since=since,
         until=until,
@@ -117,13 +124,15 @@ def dashboard(
 
 @pricing_app.command("show", help="Show the active catalog and pricing coverage for local usage.")
 def pricing_show(
+    ctx: typer.Context,
+    hermes_ssh: Optional[str] = HERMES_SSH,
     providers: ProviderOption = typer.Option(None, "--provider", help="Filter to one or more providers.", case_sensitive=False),
     since: Optional[str] = typer.Option(None, "--since", help="Relative like 7d/24h or ISO date/datetime."),
     until: Optional[str] = typer.Option(None, "--until", help="Relative like 7d/24h or ISO date/datetime."),
     json_output: bool = typer.Option(False, "--json", help="Emit structured JSON."),
 ) -> None:
     filters = build_filters(providers, since, until, limit=None, model=None, show_title=False, show_path=False)
-    data = load_dashboard(filters, DashboardUsageGranularity.DAILY, pricing_enabled=True)
+    data = load_dashboard(filters, DashboardUsageGranularity.DAILY, pricing_enabled=True, hermes_ssh=hermes_ssh or ctx.obj)
     _show_pricing(json_output, filters, data.catalog, data.coverage, data.statuses, data.warnings)
 
 
@@ -165,6 +174,7 @@ def _show_pricing(json_output, filters, catalog, coverage, statuses, warnings):
 
 def _run_dashboard(
     *,
+    hermes_ssh: str | None,
     providers: list[ProviderName] | None,
     since: str | None,
     until: str | None,
@@ -183,7 +193,7 @@ def _run_dashboard(
         weekly_view=weekly_view,
         monthly_view=monthly_view,
     )
-    data = load_dashboard(filters, usage_granularity, pricing_enabled=not no_price)
+    data = load_dashboard(filters, usage_granularity, pricing_enabled=not no_price, hermes_ssh=hermes_ssh)
     time_label = _format_window_label(filters)
 
     payload = {

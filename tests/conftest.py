@@ -61,6 +61,8 @@ def source_home(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def local_cli_environment(monkeypatch):
+    monkeypatch.delenv("TOKENCAT_HERMES_SSH", raising=False)
+    monkeypatch.delenv("HERMES_HOME", raising=False)
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
     _local_timezone.cache_clear()
