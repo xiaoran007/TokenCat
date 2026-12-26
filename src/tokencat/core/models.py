@@ -13,6 +13,7 @@ class ProviderName(str, Enum):
     CLAUDE = "claude"
     ANTIGRAVITY = "antigravity"
     OPENCODE = "opencode"
+    HERMES = "hermes"
 
     @property
     def display_name(self) -> str:
@@ -22,6 +23,8 @@ class ProviderName(str, Enum):
             return "Claude Code"
         if self is ProviderName.ANTIGRAVITY:
             return "Antigravity"
+        if self is ProviderName.HERMES:
+            return "Hermes"
         return "OpenCode"
 
 

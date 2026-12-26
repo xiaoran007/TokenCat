@@ -15,7 +15,7 @@ from tokencat.core.models import (
 from tokencat.core.time import _local_timezone, local_now, parse_unix_timestamp
 from tokencat.engine import Engine, migrate_candidate_ledger
 
-SUPPORTED = {ProviderName.CODEX, ProviderName.CLAUDE, ProviderName.OPENCODE, ProviderName.ANTIGRAVITY}
+SUPPORTED = {ProviderName.CODEX, ProviderName.CLAUDE, ProviderName.OPENCODE, ProviderName.ANTIGRAVITY, ProviderName.HERMES}
 
 
 def configuration(home=None, *, pricing_enabled=True):
@@ -128,7 +128,7 @@ def adapt(snapshot, daily_snapshot, zone, granularity, *, pricing_enabled, prici
 
 def load_dashboard(filters, granularity, *, pricing_enabled):
     if filters.providers and not filters.providers <= SUPPORTED:
-        raise typer.BadParameter("TokenCat supports Codex, Claude Code, OpenCode, and Antigravity only.")
+        raise typer.BadParameter("TokenCat supports Codex, Claude Code, OpenCode, Antigravity, and Hermes.")
     zone = _local_timezone()
     if zone is None:
         raise typer.BadParameter("Cannot identify the local time zone; set TZ to an IANA time zone.")

@@ -10,6 +10,7 @@ FORMAL_PROVIDER_NAMES = {
     ProviderName.CLAUDE.value: "Claude Code",
     ProviderName.ANTIGRAVITY.value: "Antigravity",
     ProviderName.OPENCODE.value: "OpenCode",
+    ProviderName.HERMES.value: "Hermes",
 }
 
 
