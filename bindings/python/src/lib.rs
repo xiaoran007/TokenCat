@@ -42,10 +42,12 @@ impl PythonEngine {
         })
     }
 
-    fn scan(&self, py: Python<'_>) -> PyResult<String> {
+    #[pyo3(signature = (hermes_rows = None))]
+    fn scan(&self, py: Python<'_>, hermes_rows: Option<&str>) -> PyResult<String> {
         py.detach(|| {
             self.with_engine(|engine| {
-                serde_json::to_string(&engine.scan()?).map_err(|error| error.to_string())
+                serde_json::to_string(&engine.scan_with_hermes(hermes_rows)?)
+                    .map_err(|error| error.to_string())
             })
         })
     }
@@ -83,6 +85,7 @@ fn validate_catalog(py: Python<'_>, content: &str, retrieved_at: &str) -> PyResu
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add("HERMES_USAGE_SQL", tokencat_core::hermes::USAGE_SQL)?;
     module.add("LITELLM_SOURCE", LITELLM_SOURCE)?;
     module.add_function(wrap_pyfunction!(validate_catalog, module)?)?;
     module.add_class::<PythonEngine>()?;

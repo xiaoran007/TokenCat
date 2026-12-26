@@ -24,8 +24,8 @@ class Engine:
     def __init__(self, configuration: dict):
         self._engine = load_native().Engine(json.dumps(configuration))
 
-    def scan(self) -> dict:
-        return json.loads(self._engine.scan())
+    def scan(self, hermes_rows: str | None = None) -> dict:
+        return json.loads(self._engine.scan(hermes_rows))
 
     def query(self, query: dict) -> dict:
         dashboard = json.loads(self._engine.query(json.dumps(query)))

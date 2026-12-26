@@ -14,6 +14,7 @@ from tokencat.core.models import (
 )
 from tokencat.core.time import _local_timezone, local_now, parse_unix_timestamp
 from tokencat.engine import Engine, migrate_candidate_ledger
+from tokencat.hermes_ssh import read_hermes_ssh
 
 SUPPORTED = {ProviderName.CODEX, ProviderName.CLAUDE, ProviderName.OPENCODE, ProviderName.ANTIGRAVITY, ProviderName.HERMES}
 
@@ -126,7 +127,7 @@ def adapt(snapshot, daily_snapshot, zone, granularity, *, pricing_enabled, prici
     )
 
 
-def load_dashboard(filters, granularity, *, pricing_enabled):
+def load_dashboard(filters, granularity, *, pricing_enabled, hermes_ssh=None):
     if filters.providers and not filters.providers <= SUPPORTED:
         raise typer.BadParameter("TokenCat supports Codex, Claude Code, OpenCode, Antigravity, and Hermes.")
     zone = _local_timezone()
@@ -141,11 +142,14 @@ def load_dashboard(filters, granularity, *, pricing_enabled):
              "providers": sorted(provider.value for provider in filters.providers) if filters.providers else None,
              "granularity": "day", "show_paths": False, "include_details": True}
     try:
+        hermes_rows = None
+        if hermes_ssh and (not filters.providers or ProviderName.HERMES in filters.providers):
+            hermes_rows = read_hermes_ssh(hermes_ssh)
         migrate_candidate_ledger(Path.home())
         checked_at, warning = refresh_if_due() if pricing_enabled else (None, None)
         config = configuration(pricing_enabled=pricing_enabled)
         with Engine(config) as engine:
-            engine.scan()
+            engine.scan(hermes_rows)
             daily = engine.query(query)
             query["granularity"] = {DashboardUsageGranularity.DAILY: "day", DashboardUsageGranularity.WEEKLY: "week",
                                     DashboardUsageGranularity.MONTHLY: "month"}[granularity]
